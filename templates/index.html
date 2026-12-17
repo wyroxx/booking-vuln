@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en" data-signed-in="{{ 'yes' if username else 'no' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ {'/':'Hotel collection','/trips':'My bookings'}[page] }} · StayUnsafe</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+<header class="wrap mast">
+  <a href="/" class="brand" aria-label="StayUnsafe home"><i class="forest" aria-hidden="true"><b></b><b></b><b></b></i>StayUnsafe</a>
+  <nav aria-label="Main navigation">{% for path, label in [('/','Hotels'),('/trips','My bookings')] %}
+    <a href="{{ path }}" {% if path == page %}aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}</nav>
+  {% if username %}<button class="account" id="logout">{{ username }} · Sign out</button>{% else %}<button class="account" data-login>Sign in <span aria-hidden="true">↗</span></button>{% endif %}
+</header>
+<main class="wrap">
+{% if page == '/' %}
+  <section class="hero">
+    <div><h1>Escape<br><em>the city.</em></h1>
+    <p>Stay by the water or deep in the woods</p>
+    <a class="hero-link" href="#collection">Find a hotel <span aria-hidden="true">↓</span></a></div>
+  </section>
+  <section id="collection">
+    <div class="section-head"><h2>Hotel collection</h2>
+      <div class="filters" aria-label="Hotel setting">{% for label in ['All','Island','Seaside','Forest'] %}
+        <button data-filter="{{ label }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ label }}</button>
+      {% endfor %}</div>
+    </div>
+    <div class="cards">{% for hotel_id, (name, photo, location, subtitle) in hotels.items() %}
+      <button class="card" data-book="{{ hotel_id }}" data-name="{{ name }}" data-location="{{ location }}">
+        <img src="/static/photos/{{ photo }}.jpg" alt="" width="800" height="500">
+        <span class="card-info"><span class="detail">{{ subtitle }}</span><strong>{{ name }}</strong></span>
+        <span class="arrow" aria-hidden="true">↗</span>
+      </button>
+    {% endfor %}</div>
+  </section>
+{% elif page == '/trips' %}
+  <section class="inner"><h1>My bookings</h1>
+    {% if username %}
+    <label for="booking-search">Search by hotel name</label>
+    <input id="booking-search" type="search" aria-controls="trips" disabled>
+    <div id="trips" aria-live="polite">Loading bookings…</div>
+    {% else %}<div class="panel"><h2>Sign in to see your bookings</h2><p>Your hotels and travel dates will appear here.</p><button class="primary" data-login>Sign in</button></div>{% endif %}
+  </section>
+{% endif %}
+</main>
+<dialog id="auth"><form id="login-form"><button class="close" type="button" aria-label="Close">×</button>
+  <h2>Sign in to StayUnsafe</h2>
+  <label>Username<input name="username" autocomplete="username" required></label>
+  <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+  <p class="error" role="alert"></p><button class="primary">Sign in</button>
+</form></dialog>
+<dialog id="booking"><form id="booking-form"><button class="close" type="button" aria-label="Close">×</button>
+  <h2 id="hotel-title">Book your stay</h2><input name="hotel" type="hidden">
+  <label>Check-in<input type="date" name="check_in" required></label>
+  <label>Check-out<input type="date" name="check_out" required></label>
+  <p class="error" role="alert"></p><button class="primary">Book now</button>
+</form></dialog>
+<p id="notice" role="alert" hidden></p>
+</body></html>
