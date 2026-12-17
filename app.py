@@ -150,19 +150,24 @@ def bookings():
 def create_booking(user_id):
     fields = json_fields()
     hotel = fields.get("hotel")
-    if not isinstance(hotel, str) or hotel not in HOTEL_DETAILS:
-        return {"error": "Choose a hotel from the list."}, 400
+
     try:
         check_in = date.fromisoformat(fields["check_in"])
         check_out = date.fromisoformat(fields["check_out"])
     except (KeyError, TypeError, ValueError):
-        return {"error": "Enter check-in and check-out dates in YYYY-MM-DD format."}, 400
+        return {"error": "Enter valid dates."}, 400
+
     if check_out <= check_in:
         return {"error": "Check-out must be after check-in."}, 400
+
+    sql = f"""
+        INSERT INTO Bookings (user_id, hotel, check_in, check_out)
+        VALUES ({user_id}, '{hotel}',
+                '{check_in.isoformat()}', '{check_out.isoformat()}')
+    """
+
     connection = db()
     with connection:
-        cursor = connection.execute(
-            "INSERT INTO Bookings (user_id, hotel, check_in, check_out) VALUES (?, ?, ?, ?)",
-            (user_id, hotel, check_in.isoformat(), check_out.isoformat()),
-        )
+        cursor = connection.execute(sql)
+
     return {"id": cursor.lastrowid}, 201
