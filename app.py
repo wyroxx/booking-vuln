@@ -15,12 +15,10 @@ app.config.update(
     SESSION_COOKIE_SAMESITE="Lax",
 )
 
-HOTELS = ("Волна", "Маяк", "Север")
-
 HOTEL_DETAILS = {
-    "Волна": ("Wave", "volna", "Island", "Lagoon bungalows"),
-    "Маяк": ("Lighthouse", "mayak", "Seaside", "Coastal hotel"),
-    "Север": ("North", "sever", "Forest", "Cabin in the pines"),
+    "Wave": ("Wave", "volna", "Island", "Lagoon bungalows"),
+    "Lighthouse": ("Lighthouse", "mayak", "Seaside", "Coastal hotel"),
+    "North": ("North", "sever", "Forest", "Cabin in the pines"),
 }
 
 
@@ -42,6 +40,11 @@ def db():
         g.db = sqlite3.connect(app.config["DATABASE"])
         g.db.row_factory = sqlite3.Row
         g.db.execute("PRAGMA foreign_keys = ON")
+
+        g.db.create_function(
+            "verify_password", 2, check_password_hash
+        )
+
     return g.db
 
 
@@ -87,14 +90,26 @@ def json_fields():
 @app.post("/api/login")
 def login():
     fields = json_fields()
-    username, password = fields.get("username"), fields.get("password")
+    username = fields.get("username")
+    password = fields.get("password")
+
     if not isinstance(username, str) or not isinstance(password, str):
         return {"error": "Enter your username and password."}, 400
-    user = db().execute("SELECT * FROM Users WHERE username = ?", (username,)).fetchone()
-    if user is None or not check_password_hash(user["password_hash"], password):
+
+    sql = f"""
+        SELECT * FROM Users
+        WHERE verify_password(password_hash, ?)
+        AND username = '{username}'
+    """
+
+    user = db().execute(sql, (password,)).fetchone()
+
+    if user is None:
         return {"error": "Incorrect username or password."}, 401
+
     session.clear()
     session["user_id"] = user["id"]
+
     return {"username": user["username"]}
 
 
@@ -106,7 +121,7 @@ def logout():
 
 @app.get("/api/hotels")
 def hotels():
-    return {"hotels": HOTELS}
+    return {"hotels": list(HOTEL_DETAILS)}
 
 
 @app.route("/api/bookings", methods=["GET", "POST"])
@@ -114,23 +129,28 @@ def bookings():
     user_id = session.get("user_id")
     if user_id is None:
         return {"error": "Please sign in."}, 401
+
     if request.method == "POST":
         return create_booking(user_id)
 
-    sql = "SELECT id, hotel, check_in, check_out FROM Bookings WHERE user_id = ?"
+    sql = """
+        SELECT id, hotel, hotel AS hotel_name, check_in, check_out
+        FROM Bookings WHERE user_id = ?
+    """
     params = [user_id]
+
     hotel = request.args.get("hotel")
     if hotel:
-        sql += " AND hotel = ?"
-        params.append(hotel)
+        sql += f" AND hotel LIKE '%{hotel}%'"
+
     rows = db().execute(sql + " ORDER BY id", params)
-    return {"bookings": [dict(row, hotel_name=HOTEL_DETAILS[row["hotel"]][0]) for row in rows]}
+    return {"bookings": [dict(row) for row in rows]}
 
 
 def create_booking(user_id):
     fields = json_fields()
     hotel = fields.get("hotel")
-    if hotel not in HOTELS:
+    if not isinstance(hotel, str) or hotel not in HOTEL_DETAILS:
         return {"error": "Choose a hotel from the list."}, 400
     try:
         check_in = date.fromisoformat(fields["check_in"])
