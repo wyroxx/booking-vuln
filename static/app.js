@@ -125,42 +125,49 @@ function element(tag, text) {
   return node;
 }
 
-async function loadTrips() {
+function loadTrips() {
   const trips = $('#trips');
-  try {
-    const data = await api('bookings');
-    const search = $('#booking-search');
-    const dateFormat = new Intl.DateTimeFormat('en', {day:'numeric', month:'long', year:'numeric', timeZone:'UTC'});
-    const results = document.createElement('div');
-    const bookings = data.bookings.reverse();
+  const search = $('#booking-search');
+  const dateFormat = new Intl.DateTimeFormat('en', {day:'numeric', month:'long', year:'numeric', timeZone:'UTC'});
+  const results = document.createElement('div');
+  results.textContent = trips.textContent;
+  const link = element('a','Find a hotel →');
+  link.href = '/#collection';
+  link.className = 'hero-link';
+  trips.replaceChildren(results, link);
 
-    function renderMatches() {
-      const query = search.value.trim().toLowerCase();
-      const matches = bookings.filter(row => row.hotel_name.toLowerCase().includes(query));
+  let version = 0;
+  let timer;
+  async function fetchMatches(query, requestVersion) {
+    try {
+      const params = new URLSearchParams({hotel: query});
+      const data = await api(`bookings?${params.toString()}`);
+      if (requestVersion !== version) return;
+
       results.replaceChildren();
-      for (const row of matches) {
+      for (const row of data.bookings.reverse()) {
         const item = document.createElement('article');
         item.className = 'trip';
         item.append(element('h2', row.hotel_name), element('p',
           dateFormat.format(new Date(row.check_in)) + ' — ' + dateFormat.format(new Date(row.check_out))));
         results.append(item);
       }
-      if (!matches.length) {
-        results.append(element('p', bookings.length ? 'No bookings match your search.' : 'You have no bookings yet.'));
+      if (!data.bookings.length) {
+        results.append(element('p', query ? 'No bookings match your search.' : 'You have no bookings yet.'));
       }
+    } catch (error) {
+      if (requestVersion !== version) return;
+      if (error.status === 401) location.reload();
+      else results.textContent = report(error);
     }
-
-    trips.replaceChildren(results);
-    search.disabled = false;
-    search.addEventListener('input', renderMatches);
-    renderMatches();
-    const link = element('a','Find a hotel →');
-    link.href = '/#collection';
-    link.className = 'hero-link';
-    trips.append(link);
-  } catch (error) {
-    if (error.status === 401) location.reload();
-    else trips.textContent = report(error);
   }
+
+  search.disabled = false;
+  search.addEventListener('input', () => {
+    version += 1;
+    clearTimeout(timer);
+    timer = setTimeout(fetchMatches, 300, search.value, version);
+  });
+  fetchMatches('', version);
 }
 if ($('#trips')) loadTrips();

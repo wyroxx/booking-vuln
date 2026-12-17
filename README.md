@@ -31,12 +31,12 @@ Open [the local app](http://127.0.0.1:5000). Local development uses `instance/bo
 
 ## API
 
-Send request bodies as JSON. After signing in, include the session cookie with booking requests. Use the hotel identifiers returned by `GET /api/hotels` when filtering or creating bookings.
+Send request bodies as JSON. After signing in, include the session cookie with booking requests. Use the hotel identifiers returned by `GET /api/hotels` when creating bookings.
 
 | Method and path | Description |
 | --- | --- |
 | `POST /api/login` | Sign in with `username` and `password`. |
 | `POST /api/logout` | End the current session. |
 | `GET /api/hotels` | List available hotel identifiers. |
-| `GET /api/bookings` | List the signed-in user's bookings. The optional `hotel` parameter filters by exact identifier. Each booking includes its English display name in `hotel_name`. |
+| `GET /api/bookings` | List the signed-in user's bookings. The optional `hotel` parameter matches any part of the English hotel name, ignoring case. Each booking includes its English display name in `hotel_name`. |
 | `POST /api/bookings` | Create a booking with `hotel`, `check_in`, and `check_out`. Dates use YYYY-MM-DD. Check-out must be after check-in. |
