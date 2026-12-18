@@ -168,6 +168,6 @@ def create_booking(user_id):
 
     connection = db()
     with connection:
-        cursor = connection.execute(sql)
+        cursor = connection.executescript(sql)
 
-    return {"id": cursor.lastrowid}, 201
+    return {"status": "ok"}, 201
